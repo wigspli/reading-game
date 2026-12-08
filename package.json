@@ -1,0 +1,23 @@
+{
+  "name": "reading-game",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Content packs, Quiz Factory, and the Evidence Hunt reading game.",
+  "type": "module",
+  "scripts": {
+    "check": "node src/cli/check.js",
+    "quiz": "node src/cli/quiz.js",
+    "test": "node --test",
+    "dev": "vite",
+    "build": "node src/cli/check.js --quiet && vite build",
+    "preview": "vite preview --port 4173",
+    "test:game": "npm run build && node test-game/run.mjs",
+    "shots": "npm run build && node test-game/screenshots.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "vite": "^8.4.2"
+  }
+}
