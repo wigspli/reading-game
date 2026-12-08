@@ -3,19 +3,90 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { checkPack } from '../src/pack/index.js';
 import {
-  checkEvidence, missedItems, newBoardGame, newSoloGame, pickItems, playableItems,
-  recordAnswer, revealAnswer, score, undoLastPoint, winner, isLastItem,
+  buildRound, checkAnswer, checkChoice, checkEvidence, checkSort, missedItems, newBoardGame, newSoloGame,
+  nextIsAttachedBonus, pickItems, playableItems, recordAnswer, revealAnswer, roundSize, score,
+  undoLastPoint, winner, isLastItem,
 } from '../src/game/logic.js';
+import { newSortWork, placeCard, sortChoice } from '../src/game/rounds/sort.js';
+import { makeRandom } from '../src/quiz/random.js';
 
 const pack = checkPack(readFileSync('packs/ss6-qin-han.md', 'utf8')).pack;
 const evidence = playableItems(pack, 'evidence');
 const rightChoice = item => (item.answer.none ? 'none' : item.answer.n);
 const wrongChoice = item => (item.answer.none ? 1 : 'none');
 
-test('only game items of ready rounds are playable', () => {
+test('each round plays only its own item types; mix plays them all', () => {
   assert.ok(evidence.length >= 6);
   assert.ok(evidence.every(i => i.type === 'evidence' && i.game));
-  assert.deepEqual(playableItems(pack, 'mix').map(i => i.id), evidence.map(i => i.id));
+  assert.deepEqual(new Set(playableItems(pack, 'headline').map(i => i.type)), new Set(['headline', 'vocab']));
+  assert.deepEqual(new Set(playableItems(pack, 'sort').map(i => i.type)), new Set(['sort']));
+  assert.deepEqual(new Set(playableItems(pack, 'mix').map(i => i.type)), new Set(['evidence', 'headline', 'vocab', 'sort']));
+  assert.ok(playableItems(pack, 'mix').every(i => i.game));
+});
+
+test('bonus words follow the headline for the same passage, and do not count toward the total', () => {
+  for (let s = 0; s < 50; s++) {
+    const { items, attached } = buildRound(pack, 'headline', 'all', makeRandom(`round-${s}`));
+    items.forEach((item, i) => {
+      if (attached[i]) {
+        assert.equal(item.type, 'vocab');
+        const before = items.slice(0, i).reverse().find(x => x.type !== 'vocab');
+        assert.equal(before.type, 'headline');
+        assert.equal(before.passage.id, item.passage.id);
+      }
+    });
+    assert.equal(items.length - attached.filter(Boolean).length, roundSize(pack, 'headline'));
+  }
+  // v1 (passage p1) has no headline for p1, so it stands on its own.
+  const { items, attached } = buildRound(pack, 'headline', 'all', makeRandom('x'));
+  assert.equal(attached[items.findIndex(i => i.id === 'v1')], false);
+  assert.equal(attached[items.findIndex(i => i.id === 'v2')], true);
+});
+
+test('board: a bonus word stays with the same team', () => {
+  const { items, attached } = buildRound(pack, 'headline', 'all', makeRandom('bonus'));
+  const game = newBoardGame(items, attached);
+  game.index = items.findIndex(i => i.id === 'h2');
+  assert.equal(nextIsAttachedBonus(game), true);
+});
+
+test('checkChoice: headline and vocab answers', () => {
+  const h = pack.items.find(i => i.id === 'h1');
+  assert.equal(checkChoice(h, h.correct.text).correct, true);
+  assert.equal(checkChoice(h, h.wrong[0].text).correct, false);
+  assert.equal(checkAnswer(h, h.correct.text).right, h.correct.text);
+});
+
+test('sorts: tap a card, tap a group; Check marks each card', () => {
+  const s1 = pack.items.find(i => i.id === 's1');
+  const work = newSortWork(s1, makeRandom('s1'));
+  s1.cards.forEach((card, i) => placeCard(s1, work, i, `col:${card.column}`));
+  assert.equal(checkSort(s1, sortChoice(s1, work)).correct, true);
+  placeCard(s1, work, 0, 'col:Han');
+  const r = checkSort(s1, sortChoice(s1, work));
+  assert.equal(r.correct, false);
+  assert.equal(r.rightCount, s1.cards.length - 1);
+  assert.equal(r.marks[0], false);
+  placeCard(s1, work, 0, 'tray');
+  assert.equal(work.placements[0], null);
+});
+
+test('order sorts: spots swap, and the start is never already in order', () => {
+  const s2 = pack.items.find(i => i.id === 's2');
+  for (let k = 0; k < 30; k++) {
+    const w = newSortWork(s2, makeRandom(`order-${k}`));
+    assert.ok(!w.trayOrder.every((v, i) => v === i));
+  }
+  const work = newSortWork(s2, makeRandom('o'));
+  placeCard(s2, work, 1, 'slot:0');
+  placeCard(s2, work, 0, 'slot:1');
+  placeCard(s2, work, 0, 'slot:0'); // swap: card 1 moves to spot 1
+  assert.deepEqual(work.slots.slice(0, 2), [0, 1]);
+  placeCard(s2, work, 2, 'slot:2');
+  placeCard(s2, work, 3, 'slot:3');
+  assert.equal(checkSort(s2, sortChoice(s2, work)).correct, true);
+  placeCard(s2, work, 3, 'tray');
+  assert.equal(work.slots[3], null);
 });
 
 test('pickItems: 5, 10, or all, with no repeats', () => {

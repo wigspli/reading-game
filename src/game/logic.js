@@ -9,8 +9,8 @@ export const COURSE_NAMES = {
 // Round types, in the order they show on the home screen.
 export const ROUNDS = [
   { id: 'evidence', name: 'Evidence Hunt', blurb: 'Find the sentence that proves it.', types: ['evidence'], ready: true },
-  { id: 'headline', name: 'Headline Desk', blurb: 'Pick the best headline.', types: ['headline', 'vocab'], ready: false },
-  { id: 'sort', name: 'Sort It', blurb: 'Put cards where they belong.', types: ['sort'], ready: false },
+  { id: 'headline', name: 'Headline Desk', blurb: 'Pick the best headline.', types: ['headline', 'vocab'], ready: true },
+  { id: 'sort', name: 'Sort It', blurb: 'Put cards where they belong.', types: ['sort'], ready: true },
 ];
 
 export const TEAMS = [
@@ -43,16 +43,81 @@ export function pickItems(items, count, random = Math.random) {
   return count === 'all' ? all : all.slice(0, count);
 }
 
-// Check an Evidence Hunt answer. choice is a sentence number or 'none'.
+// Put a round together.
+// Vocab items are bonus questions. A vocab item that shares a passage with a
+// headline item comes right after that headline, for the same team, and does
+// not count toward the number of items. Other vocab items stand on their own.
+export function buildRound(pack, roundId, count, random = Math.random) {
+  const items = playableItems(pack, roundId);
+  const headlinePassages = new Set(items.filter(i => i.type === 'headline').map(i => i.passage.id));
+  const attachable = v => v.type === 'vocab' && v.passage && headlinePassages.has(v.passage.id);
+  const main = pickItems(items.filter(i => !attachable(i)), count, random);
+  const out = [];
+  const attached = [];
+  for (const item of main) {
+    out.push(item);
+    attached.push(false);
+    if (item.type === 'headline') {
+      for (const v of items.filter(i => attachable(i) && i.passage.id === item.passage.id)) {
+        out.push(v);
+        attached.push(true);
+      }
+    }
+  }
+  return { items: out, attached };
+}
+
+// How many items a round will have (not counting attached bonus words).
+export function roundSize(pack, roundId) {
+  const items = playableItems(pack, roundId);
+  const headlinePassages = new Set(items.filter(i => i.type === 'headline').map(i => i.passage.id));
+  return items.filter(i => !(i.type === 'vocab' && i.passage && headlinePassages.has(i.passage.id))).length;
+}
+
+// ---------------------------------------------------------------------------
+// Checking answers
+
+// Evidence Hunt. choice is a sentence number or 'none'.
 export function checkEvidence(item, choice) {
   const right = item.answer.none ? 'none' : item.answer.n;
   return { correct: choice === right, right };
 }
 
-export function newBoardGame(items) {
+// Headline Desk and bonus words. choice is the text of the picked choice.
+export function checkChoice(item, choice) {
+  const right = item.correct.text;
+  return { correct: choice === right, right };
+}
+
+// Sort It, columns. choice.placements[i] is the column picked for card i.
+// Sort It, order. choice.slots[s] is the card (by its correct position) put in spot s.
+export function checkSort(item, choice) {
+  if (item.kind === 'order') {
+    const right = item.steps.map((_, i) => i);
+    if (!choice) return { correct: false, right, marks: null };
+    const marks = choice.slots.map((card, slot) => card === slot);
+    return { correct: marks.every(Boolean), right, marks, rightCount: marks.filter(Boolean).length, total: marks.length };
+  }
+  const right = item.cards.map(c => c.column);
+  if (!choice) return { correct: false, right, marks: null };
+  const marks = choice.placements.map((col, i) => col === right[i]);
+  return { correct: marks.every(Boolean), right, marks, rightCount: marks.filter(Boolean).length, total: marks.length };
+}
+
+export function checkAnswer(item, choice) {
+  if (item.type === 'evidence') return checkEvidence(item, choice);
+  if (item.type === 'sort') return checkSort(item, choice);
+  return checkChoice(item, choice);
+}
+
+// ---------------------------------------------------------------------------
+// Games
+
+export function newBoardGame(items, attached = items.map(() => false)) {
   return {
     mode: 'board',
     items,
+    attached,
     index: 0,
     answer: null,
     results: [],
@@ -62,12 +127,12 @@ export function newBoardGame(items) {
   };
 }
 
-export function newSoloGame(items, attempt = 1) {
-  return { mode: 'device', items, index: 0, answer: null, results: [], attempt };
+export function newSoloGame(items, attempt = 1, attached = items.map(() => false)) {
+  return { mode: 'device', items, attached, index: 0, answer: null, results: [], attempt };
 }
 
 // Record an answer. Returns the updated game.
-export function recordAnswer(game, choice, check) {
+export function recordAnswer(game, choice, check = checkAnswer) {
   const item = game.items[game.index];
   const result = check(item, choice);
   game.answer = { choice, ...result };
@@ -80,15 +145,15 @@ export function recordAnswer(game, choice, check) {
 }
 
 // Teacher shows the answer. No points.
-export function revealAnswer(game, check) {
+export function revealAnswer(game, check = checkAnswer) {
   const item = game.items[game.index];
   const result = check(item, null);
-  game.answer = { choice: null, revealed: true, correct: false, right: result.right };
+  game.answer = { ...result, choice: null, revealed: true, correct: false };
   game.results.push({ itemId: item.id, item, correct: false, revealed: true });
   return game;
 }
 
-export function timeUp(game, check) {
+export function timeUp(game, check = checkAnswer) {
   revealAnswer(game, check);
   game.answer.timedOut = true;
   game.answer.revealed = false;
@@ -105,6 +170,11 @@ export function undoLastPoint(game) {
 
 export function isLastItem(game) {
   return game.index >= game.items.length - 1;
+}
+
+// Is the next item a bonus word for the same team?
+export function nextIsAttachedBonus(game) {
+  return !isLastItem(game) && !!game.attached[game.index + 1];
 }
 
 export function winner(game) {

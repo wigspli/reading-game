@@ -7,24 +7,28 @@ import { packs, packById } from './packs.js';
 import {
   COURSE_NAMES,
   ROUNDS,
-  checkEvidence,
+  buildRound,
+  checkAnswer,
   isLastItem,
   missedItems,
   newBoardGame,
   newSoloGame,
-  pickItems,
-  playableItems,
+  nextIsAttachedBonus,
   recordAnswer,
   revealAnswer,
+  roundSize,
   score,
+  shuffled,
   timeUp,
   undoLastPoint,
   winner,
 } from './logic.js';
 import { icon } from './icons.js';
-import { esc, todayText } from './ui.js';
+import { attr, esc, todayText } from './ui.js';
 import { readAloud, speechAvailable, stopReading } from './speech.js';
-import { evidenceFeedback, evidenceHtml } from './rounds/evidence.js';
+import { evidenceFeedback, evidenceView } from './rounds/evidence.js';
+import { headlineFeedback, headlineView, vocabFeedback, vocabView } from './rounds/choices.js';
+import { newSortWork, placeCard, sortChoice, sortFeedback, sortView } from './rounds/sort.js';
 
 const app = document.getElementById('app');
 
@@ -72,7 +76,7 @@ function toast(message) {
 }
 
 function choiceButton(action, value, label, selected, extra = '') {
-  return `<button class="choice ${selected ? 'selected' : ''}" data-action="${action}" data-value="${esc(value)}" aria-pressed="${selected}" ${extra}>
+  return `<button class="choice ${selected ? 'selected' : ''}" data-action="${action}" data-value="${attr(value)}" aria-pressed="${selected}" ${extra}>
     <span class="choice-mark" aria-hidden="true">${selected ? icon('check') : ''}</span><span>${label}</span>
   </button>`;
 }
@@ -114,7 +118,7 @@ function packScreen() {
   const list = packs.filter(p => p.course === settings.course);
   const buttons = list
     .map(p => {
-      const n = playableItems(p, 'mix').length;
+      const n = roundSize(p, 'mix');
       return `<button class="big-choice" data-action="pack" data-value="${p.id}">
         <span class="big-choice-title">${esc(p.title)}</span>
         <span class="big-choice-sub">${n} item${n === 1 ? '' : 's'} to play</span>
@@ -146,7 +150,7 @@ function modeScreen() {
 
 function optionsScreen() {
   const pack = currentPack();
-  const available = playableItems(pack, settings.round).length;
+  const available = roundSize(pack, settings.round);
   const roundButtons = [
     choiceButton('round', 'mix', 'Mix of rounds', settings.round === 'mix'),
     ...ROUNDS.map(r =>
@@ -195,8 +199,25 @@ function timerText() {
   return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
 }
 
+const VIEWS = { evidence: evidenceView, headline: headlineView, vocab: vocabView, sort: sortView };
+const FEEDBACK = { evidence: evidenceFeedback, headline: headlineFeedback, vocab: vocabFeedback, sort: sortFeedback };
+
+// Each item gets fresh "work" (shuffled choices, card spots) when it starts.
+function ensureWork(item) {
+  const key = `${game.attempt || 1}:${game.index}:${item.id}`;
+  if (game.work && game.work.key === key) return game.work;
+  let work = { key };
+  if (item.type === 'headline' || item.type === 'vocab') {
+    work.choices = shuffled([item.correct.text, ...item.wrong.map(w => w.text)]);
+  } else if (item.type === 'sort') {
+    work = { key, ...newSortWork(item) };
+  }
+  game.work = work;
+  return work;
+}
+
 function feedbackHtml(item) {
-  const f = evidenceFeedback(item, game.answer);
+  const f = FEEDBACK[item.type](item, game.answer);
   const mark = f.kind === 'right' ? icon('check') : f.kind === 'wrong' ? icon('x') : icon('eye');
   const points = game.mode === 'board' && game.answer.correct ? `<span class="points">${icon('star')}+1 point for ${esc(game.teams[game.turn].name)}</span>` : '';
   return `<div class="feedback ${f.kind}" role="status">
@@ -208,20 +229,22 @@ function feedbackHtml(item) {
 function playScreen() {
   const pack = currentPack();
   const item = currentItem();
-  const parts = evidenceHtml(item, pack, game.answer, {
+  const work = ensureWork(item);
+  const parts = VIEWS[item.type](item, pack, game.answer, work, {
     readAloud: settings.readAloud && speechAvailable(),
     board: game.mode === 'board',
   });
   const progress = `Item ${game.index + 1} of ${game.items.length}`;
-  const instruction = `<div class="instruction">Tap the sentence that proves the claim. If no sentence proves it, tap <strong>No evidence</strong>.</div>`;
+  const instruction = `<div class="instruction">${parts.instruction}</div>`;
   const message = game.answer ? feedbackHtml(item) : instruction;
+  const bonus = !!game.attached[game.index];
 
   if (game.mode === 'board') {
     const team = game.teams[game.turn];
-    return `<div class="board-frame"><div class="board" data-screen="play">
+    return `<div class="board-frame"><div class="board" data-screen="play" data-type="${item.type}">
       <div class="stage">
         <header class="topbar">
-          <div class="turn-banner">${icon(team.icon)}<span>${esc(team.name)}'s turn</span></div>
+          <div class="turn-banner">${icon(team.icon)}<span>${esc(team.name)}'s ${bonus ? 'bonus' : 'turn'}</span></div>
           <div class="topbar-mid">
             <span class="progress">${progress}</span>
             ${parts.readButton}
@@ -229,23 +252,24 @@ function playScreen() {
           </div>
           <div class="scores">${game.teams.map((t, i) => teamChip(t, i === game.turn)).join('')}</div>
         </header>
-        ${parts.claim}
-        ${parts.passage}
-        <footer class="bottombar">${parts.noEvidence}<div class="message">${message}</div></footer>
+        ${parts.top}
+        ${parts.body}
+        <footer class="bottombar">${parts.action}<div class="message">${message}</div></footer>
       </div>
       ${teacherRail()}
     </div></div>`;
   }
 
-  return `<main class="device" data-screen="play">
+  return `<main class="device" data-screen="play" data-type="${item.type}">
     <header class="device-top">
       <button class="small-btn" data-action="quit">${icon('home')}<span>Home</span></button>
       <span class="progress">${progress}</span>
       <span class="device-score">${icon('star')}<span>Score: ${score(game)}</span></span>
     </header>
-    ${parts.claim}
-    ${parts.passage}
-    ${parts.noEvidence}
+    ${parts.top}
+    ${item.type === 'evidence' ? '' : parts.readButton ? `<div class="device-read">${parts.readButton}</div>` : ''}
+    ${parts.body}
+    ${parts.action ? `<div class="device-action">${parts.action}</div>` : ''}
     ${game.answer
       ? `<div class="answer-bar"><div class="message">${message}</div><button class="next-big" data-action="next">${isLastItem(game) ? 'See my score' : 'Next'}${icon('arrow')}</button></div>`
       : `<div class="message">${message}</div>`}
@@ -361,11 +385,11 @@ function render() {
   document.body.classList.toggle('on-board', !!app.querySelector('.board'));
   scaleBoard();
   if (screen === 'play') {
-    fitPassage();
+    fitAreas();
     manageTimer();
     if (game.answer && game.mode === 'device') {
       // Keep the proof sentence in view above the answer bar.
-      const proof = app.querySelector('.sentence.proof, .no-evidence.proof');
+      const proof = app.querySelector('.proof');
       const bar = app.querySelector('.answer-bar');
       if (proof && bar) {
         const top = proof.getBoundingClientRect().top;
@@ -388,20 +412,21 @@ function scaleBoard() {
   document.documentElement.style.setProperty('--scale', String(scale));
 }
 
-// Make the passage as big as it can be while it still fits, but never
-// smaller than the back-row minimum.
-function fitPassage() {
-  const passage = app.querySelector('.board .passage');
-  if (!passage) return;
-  const max = settings.bigText ? 58 : 50;
-  const min = settings.bigText ? 46 : 40;
-  let size = max;
-  passage.style.setProperty('--passage-size', `${size}px`);
-  while (passage.scrollHeight > passage.clientHeight + 1 && size > min) {
-    size -= 1;
-    passage.style.setProperty('--passage-size', `${size}px`);
+// Make the reading text as big as it can be while it still fits, but never
+// smaller than the back-row minimum for that kind of text.
+function fitAreas() {
+  for (const area of app.querySelectorAll('.board .fit-area')) {
+    const bump = settings.bigText ? 8 : 0;
+    const max = Number(area.dataset.fitMax) + bump;
+    const min = Number(area.dataset.fitMin) + (settings.bigText ? 6 : 0);
+    let size = max;
+    area.style.setProperty('--fit-size', `${size}px`);
+    while (area.scrollHeight > area.clientHeight + 1 && size > min) {
+      size -= 1;
+      area.style.setProperty('--fit-size', `${size}px`);
+    }
+    area.classList.toggle('too-long', area.scrollHeight > area.clientHeight + 1);
   }
-  passage.classList.toggle('too-long', passage.scrollHeight > passage.clientHeight + 1);
 }
 
 window.addEventListener('resize', () => {
@@ -433,7 +458,7 @@ function manageTimer() {
     if (el) el.textContent = timerText();
     if (Date.now() >= timer.deadline && !game.answer) {
       clearTimer();
-      timeUp(game, checkEvidence);
+      timeUp(game, checkAnswer);
       render();
     }
   }, 250);
@@ -444,8 +469,8 @@ function manageTimer() {
 
 function startGame() {
   const pack = currentPack();
-  const items = pickItems(playableItems(pack, settings.round), settings.count);
-  game = settings.mode === 'board' ? newBoardGame(items) : newSoloGame(items);
+  const { items, attached } = buildRound(pack, settings.round, settings.count);
+  game = settings.mode === 'board' ? newBoardGame(items, attached) : newSoloGame(items, 1, attached);
   solo = settings.mode === 'device' ? { first: null, retry: null } : null;
   timer.itemKey = null;
   go('play');
@@ -467,6 +492,12 @@ function next() {
     return go('play');
   }
   if (isLastItem(game)) return go('end');
+  // A bonus word right after a headline stays with the same team.
+  if (nextIsAttachedBonus(game)) {
+    game.index += 1;
+    game.answer = null;
+    return go('play');
+  }
   go('scores');
 }
 
@@ -519,14 +550,38 @@ const actions = {
   pick: el => {
     if (game.answer) return;
     const choice = el.dataset.choice === 'none' ? 'none' : Number(el.dataset.choice);
-    recordAnswer(game, choice, checkEvidence);
+    recordAnswer(game, choice, checkAnswer);
+    render();
+  },
+  choose: el => {
+    if (game.answer) return;
+    recordAnswer(game, game.work.choices[Number(el.dataset.index)], checkAnswer);
+    render();
+  },
+  card: el => {
+    if (game.answer) return;
+    const card = Number(el.dataset.card);
+    game.work.selected = game.work.selected === card ? null : card;
+    render();
+  },
+  drop: el => {
+    if (game.answer) return;
+    if (game.work.selected === null) {
+      toast('Tap a card first. Then tap where it goes.');
+      return;
+    }
+    placeCard(currentItem(), game.work, game.work.selected, el.dataset.target);
+    game.work.selected = null;
+    render();
+  },
+  'check-sort': () => {
+    if (game.answer) return;
+    recordAnswer(game, sortChoice(currentItem(), game.work), checkAnswer);
     render();
   },
   read: () => {
-    const pack = currentPack();
-    const item = currentItem();
-    const sentences = pack.passages[item.passage.id].sentences;
-    const buttons = [...app.querySelectorAll('.sentence')];
+    const buttons = [...app.querySelectorAll('[data-say]')];
+    const sentences = buttons.map(b => ({ text: b.dataset.say }));
     const readBtn = app.querySelector('.read-aloud');
     if (readBtn?.classList.contains('reading-now')) {
       stopReading();
@@ -550,7 +605,7 @@ const actions = {
   'start-turn': () => startTurn(),
   reveal: () => {
     if (game.answer) return;
-    revealAnswer(game, checkEvidence);
+    revealAnswer(game, checkAnswer);
     render();
   },
   undo: () => {
@@ -578,7 +633,7 @@ const actions = {
   },
   again: () => startGame(),
   retry: () => {
-    game = newSoloGame(missedItems(game), 2);
+    game = newSoloGame(shuffled(missedItems(game)), 2);
     go('play');
   },
   home: () => {
@@ -601,7 +656,70 @@ const actions = {
   },
 };
 
+// ---------------------------------------------------------------------------
+// Dragging cards in Sort It. Tapping a card and then a spot always works too,
+// so dragging is just a bonus for screens where it works well.
+
+let drag = null;
+let afterDrag = null; // the one stray click a drag can cause
+
+app.addEventListener('pointerdown', event => {
+  const card = event.target.closest('[data-drag]');
+  if (!card || !game || game.answer || screen !== 'play') return;
+  drag = { card: Number(card.dataset.drag), el: card, x: event.clientX, y: event.clientY, id: event.pointerId, active: false, over: null };
+});
+
+window.addEventListener('pointermove', event => {
+  if (!drag || event.pointerId !== drag.id) return;
+  if (!drag.active) {
+    if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 12) return;
+    drag.active = true;
+    const box = drag.el.getBoundingClientRect();
+    const scale = app.querySelector('.board') ? Number(getComputedStyle(document.documentElement).getPropertyValue('--scale')) || 1 : 1;
+    const ghost = document.createElement('div');
+    ghost.className = 'drag-ghost';
+    ghost.textContent = drag.el.querySelector('.text').textContent;
+    ghost.style.fontSize = `${parseFloat(getComputedStyle(drag.el).fontSize) * scale}px`;
+    ghost.style.width = `${box.width}px`;
+    drag.offsetX = drag.x - box.left;
+    drag.offsetY = drag.y - box.top;
+    drag.ghost = ghost;
+    document.body.appendChild(ghost);
+    drag.el.classList.add('drag-source');
+  }
+  drag.ghost.style.left = `${event.clientX - drag.offsetX}px`;
+  drag.ghost.style.top = `${event.clientY - drag.offsetY}px`;
+  const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-action="drop"]') || null;
+  if (drag.over && drag.over !== target) drag.over.classList.remove('drop-hover');
+  if (target) target.classList.add('drop-hover');
+  drag.over = target;
+});
+
+function endDrag(event, cancelled) {
+  if (!drag || event.pointerId !== drag.id) return;
+  const d = drag;
+  drag = null;
+  if (!d.active) return; // It was a tap. The click handler takes care of it.
+  d.ghost.remove();
+  d.el.classList.remove('drag-source');
+  d.over?.classList.remove('drop-hover');
+  // The browser may send one "click" right after the drag ends, on the card or
+  // the spot. Ignore only that one, so the next real tap always works.
+  afterDrag = { until: Date.now() + 300, els: [d.el, d.over].filter(Boolean) };
+  if (cancelled || !d.over || game.answer) return;
+  placeCard(currentItem(), game.work, d.card, d.over.dataset.target);
+  game.work.selected = null;
+  render();
+}
+
+window.addEventListener('pointerup', event => endDrag(event, false));
+window.addEventListener('pointercancel', event => endDrag(event, true));
+
 app.addEventListener('click', event => {
+  if (afterDrag && Date.now() < afterDrag.until && afterDrag.els.some(x => x.contains(event.target))) {
+    afterDrag = null;
+    return;
+  }
   const el = event.target.closest('[data-action]');
   if (!el || el.disabled || !app.contains(el)) return;
   const action = actions[el.dataset.action];

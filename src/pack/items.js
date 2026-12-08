@@ -5,7 +5,7 @@ export const HEADLINE_QUESTION = 'Which headline fits this passage best?';
 export const NO_EVIDENCE = 'No evidence';
 
 export function vocabQuestion(term) {
-  return `In this sentence, what does "${term}" mean?`;
+  return `In this sentence, what does \u201C${term}\u201D mean?`;
 }
 
 export function evidenceQuestion(claim) {

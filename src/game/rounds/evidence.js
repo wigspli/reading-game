@@ -34,7 +34,7 @@ export function evidenceHtml(item, pack, answer, { readAloud, board = false }) {
   const sentenceButtons = p.sentences
     .map(s => {
       const state = sentenceState(s.n, answer);
-      return `<button class="sentence ${state}" data-action="pick" data-choice="${s.n}" ${answer ? 'disabled' : ''}>
+      return `<button class="sentence ${state}" data-action="pick" data-choice="${s.n}" data-say="${esc(s.text)}" ${answer ? 'disabled' : ''}>
         <span class="num" aria-hidden="true">${s.n}</span>
         <span class="text"><span class="sr">Sentence ${s.n}. </span>${esc(s.text)}</span>
         ${badge(state)}
@@ -59,7 +59,7 @@ export function evidenceHtml(item, pack, answer, { readAloud, board = false }) {
           <span class="passage-title">${esc(p.title || 'Read the passage')}</span>
           ${readAloud ? `<button class="read-aloud" data-action="read">${icon('speaker')}<span>Read aloud</span></button>` : ''}
         </div>`}
-        <div class="passage cols-${columns}">${sentences}</div>
+        <div class="passage cols-${columns} fit-area" data-fit-max="50" data-fit-min="40">${sentences}</div>
       </div>`,
     noEvidence: `<button class="no-evidence ${noneState}" data-action="pick" data-choice="none" ${answer ? 'disabled' : ''}>
         ${icon('none')}<span>${NO_EVIDENCE_LABEL}</span>${badge(noneState)}
@@ -87,4 +87,16 @@ export function evidenceFeedback(item, answer) {
     kind = 'wrong';
   }
   return { kind, headline, why: item.why ? item.why.text : '' };
+}
+
+// The shared shape every round returns to the game screen.
+export function evidenceView(item, pack, answer, work, opts) {
+  const parts = evidenceHtml(item, pack, answer, opts);
+  return {
+    top: parts.claim,
+    body: parts.passage,
+    action: parts.noEvidence,
+    readButton: parts.readButton,
+    instruction: 'Tap the sentence that proves the claim. If no sentence proves it, tap <strong>No evidence</strong>.',
+  };
 }

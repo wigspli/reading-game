@@ -94,14 +94,8 @@ function cardContent(item, pack) {
   };
 }
 
-// Straight quotes become curly quotes, which read better on a big screen.
-export function smartQuotes(text) {
-  return String(text)
-    .replace(/(^|[\s([{\u2014-])"/g, '$1\u201C')
-    .replace(/"/g, '\u201D')
-    .replace(/(^|[\s([{])'/g, '$1\u2018')
-    .replace(/'/g, '\u2019');
-}
+import { smartQuotes } from '../pack/text.js';
+export { smartQuotes };
 
 const esc = s =>
   smartQuotes(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

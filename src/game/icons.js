@@ -22,6 +22,9 @@ const paths = {
   none: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M5.6 18.4L18.4 5.6" stroke="currentColor" stroke-width="2.4"/>',
   clock: '<circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 6.5V12l3.5 2.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
   arrow: '<path d="M4 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>',
+  news: '<rect x="2.5" y="4" width="16" height="16" rx="1.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M18.5 8h3v10a2 2 0 0 1-4 0" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M6 8h9M6 12h9M6 16h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+  cards: '<rect x="3" y="6" width="12" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M8 3.5h11a2 2 0 0 1 2 2V17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+  hand: '<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5V4a1.5 1.5 0 0 1 3 0v6m0-4.5a1.5 1.5 0 0 1 3 0V12m0-3.5a1.5 1.5 0 0 1 3 0V15a7 7 0 0 1-7 7h-1a7 7 0 0 1-5.6-2.8L3.6 15.9a1.6 1.6 0 0 1 2.5-2L8 15.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   search: '<circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M15 15l6 6" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>',
 };
 

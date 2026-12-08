@@ -184,6 +184,136 @@ button:focus-visible { outline: 5px solid var(--ink); outline-offset: 4px; }
 .feedback-why { line-height: 1.3; }
 
 /* ------------------------------------------------------------------------
+   Headline Desk, bonus words, and Sort It */
+
+.round-band {
+  display: flex; align-items: center; gap: 24px; flex-wrap: wrap;
+  border: 6px solid var(--line); border-radius: 20px; background: var(--soft);
+}
+.round-name { display: inline-flex; align-items: center; gap: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.round-band.bonus { border-style: double; border-width: 10px; }
+
+.story { line-height: 1.32; border: 4px solid var(--line); border-radius: 16px; background: var(--paper); }
+.story-sentence.reading, .vocab-sentence.reading { outline: 5px dotted var(--ink); outline-offset: 4px; }
+
+.choice-grid { display: grid; grid-template-columns: 1fr 1fr; }
+.choice-card {
+  display: flex; align-items: center; text-align: left;
+  border: 5px solid var(--line); border-radius: 18px; font-weight: 700; line-height: 1.2;
+}
+.choice-card .letter {
+  flex: 0 0 auto; display: grid; place-items: center; width: 1.5em; height: 1.5em;
+  border: 4px solid var(--ink); border-radius: 10px; font-size: 0.85em;
+}
+.choice-card .text { flex: 1; }
+.choice-card.faded { opacity: 0.45; }
+.choice-card.proof {
+  border-width: 10px; background: var(--proof-tint);
+  background-image: repeating-linear-gradient(135deg, rgba(0,0,0,0.05) 0 10px, transparent 10px 20px);
+}
+.choice-card.wrong-pick { border-style: dashed; border-width: 7px; background: var(--wrong-tint); }
+
+.vocab-sentence { margin: 0; border-left: 14px solid var(--ink); line-height: 1.3; }
+.vocab-sentence .term { text-decoration: underline; text-decoration-thickness: 0.09em; text-underline-offset: 0.14em; }
+.vocab-question { font-weight: 700; }
+
+.sort-body { display: flex; flex-direction: column; }
+.area-label { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--muted); }
+.tray { border: 3px solid #888; border-radius: 16px; background: var(--soft); }
+.tray-cards { display: flex; flex-wrap: wrap; }
+.sort-card {
+  display: inline-flex; align-items: center; justify-content: space-between; text-align: left;
+  border: 4px solid var(--line); border-radius: 14px; background: var(--paper); font-weight: 700; line-height: 1.2;
+  touch-action: none;
+}
+.sort-card .text { flex: 1; }
+.sort-card.selected { background: var(--ink); color: var(--paper); box-shadow: 0 0 0 5px var(--paper), 0 0 0 10px var(--ink); }
+.sort-card.proof { border-width: 9px; background: var(--proof-tint); }
+.sort-card.wrong-pick { border-style: dashed; border-width: 7px; background: var(--wrong-tint); }
+.sort-card:disabled { opacity: 1; }
+.sort-card.drag-source { opacity: 0.3; }
+.badge-selected { background: var(--paper); color: var(--ink); }
+.groups { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; flex: 1; min-height: 0; }
+.group { display: flex; flex-direction: column; border: 6px solid var(--line); border-radius: 18px; min-height: 0; }
+.group-label { font-weight: 700; border-bottom: 6px solid var(--line); text-align: center; }
+.group-cards { display: flex; flex-wrap: wrap; align-content: flex-start; flex: 1; }
+.group-cards .sort-card { flex: 1 1 40%; }
+.sort-body.order { display: grid; grid-template-columns: 1fr 1.25fr; align-items: start; }
+.slots { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.slot { display: flex; align-items: center; border: 4px dotted var(--line); border-radius: 16px; }
+.slot:not(.empty) { border-style: solid; border-color: #bbb; }
+.slot-num {
+  flex: 0 0 auto; display: grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%;
+  background: var(--ink); color: var(--paper); font-weight: 700;
+}
+.slot-empty { color: var(--muted); font-style: italic; }
+.slot .sort-card { flex: 1; }
+.drop-hover { outline: 8px solid var(--ink); outline-offset: 2px; background: var(--soft); }
+.drag-ghost {
+  position: fixed; z-index: 30; pointer-events: none; padding: 0.3em 0.6em;
+  background: var(--paper); border: 4px solid var(--ink); border-radius: 14px; font-weight: 700;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.35); line-height: 1.2;
+}
+.check-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 14px;
+  background: var(--ink); color: var(--paper); border: 5px solid var(--ink); border-radius: 18px; font-weight: 700;
+}
+.check-btn:disabled { background: var(--paper); color: var(--muted); border-color: #999; border-style: dashed; }
+
+/* Board sizes */
+.board .round-band { padding: 10px 26px; min-height: 84px; }
+.board .round-name { font-size: 34px; }
+.board .round-task { font-size: 38px; font-weight: 700; }
+.board .choice-body { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 18px; font-size: var(--fit-size, 46px); }
+.board .story { padding: 14px 24px; font-size: inherit; }
+.board .choice-grid { gap: 16px; }
+.board .choice-card { min-height: 104px; padding: 10px 20px; gap: 16px; font-size: 38px; }
+.board .vocab-sentence { font-size: inherit; padding: 16px 28px; }
+.board .vocab-question { font-size: 44px; }
+.board .choice-body.vocab { justify-content: center; gap: 30px; }
+.board .choice-body.vocab .choice-card { font-size: 44px; min-height: 124px; }
+.board .sort-body { flex: 1; min-height: 0; overflow: hidden; gap: 16px; font-size: var(--fit-size, 40px); }
+.board .tray { padding: 10px 16px 14px; }
+.board .area-label { font-size: 28px; margin-bottom: 8px; }
+.board .tray-cards { gap: 12px; }
+.board .sort-card { font-size: inherit; min-height: 76px; padding: 8px 18px; gap: 12px; }
+.board .groups { gap: 20px; }
+.board .group-label { font-size: 42px; padding: 8px 16px; }
+.board .group-cards { gap: 10px; padding: 12px; }
+.board .sort-body.order { gap: 24px; }
+.board .slots { gap: 10px; }
+.board .slot { min-height: 84px; padding: 4px 8px 4px 10px; gap: 12px; }
+.board .slot-num { font-size: 34px; }
+.board .slot-empty { font-size: 32px; }
+.board .check-btn { min-width: 300px; font-size: 44px; padding: 0 30px; }
+
+/* Device sizes */
+.device .round-band { padding: 8px 18px; gap: 14px; }
+.device .round-name { font-size: 0.8em; }
+.device .round-task { font-weight: 700; }
+.device-read { display: flex; justify-content: flex-end; }
+.device .choice-body { display: flex; flex-direction: column; gap: 12px; }
+.device .story { padding: 12px 18px; font-size: 1.05em; }
+.device .choice-grid { gap: 10px; }
+.device .choice-card { min-height: 64px; padding: 8px 14px; gap: 12px; }
+.device .vocab-sentence { font-size: 1.3em; padding: 10px 20px; }
+.device .vocab-question { font-size: 1.1em; }
+.device .sort-body { gap: 12px; font-size: 0.95em; }
+.device .tray { padding: 8px 12px 12px; }
+.device .area-label { font-size: 0.8em; margin-bottom: 6px; }
+.device .tray-cards { gap: 8px; }
+.device .sort-card { min-height: 52px; padding: 6px 14px; gap: 10px; }
+.device .groups { gap: 14px; }
+.device .group { min-height: 160px; }
+.device .group-label { padding: 6px 12px; font-size: 1.05em; }
+.device .group-cards { gap: 8px; padding: 10px; }
+.device .sort-body.order { gap: 16px; }
+.device .slots { gap: 8px; }
+.device .slot { min-height: 58px; padding: 3px 6px 3px 8px; gap: 10px; }
+.device-action { display: flex; }
+.device .check-btn { min-height: 64px; padding: 0 30px; font-size: 1.05em; }
+
+/* ------------------------------------------------------------------------
    Board mode: laid out at 1920 x 1080, scaled to the screen */
 
 .board-frame {
@@ -222,7 +352,7 @@ button:focus-visible { outline: 5px solid var(--ink); outline-offset: 4px; }
 .board .passage-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 .board .passage-head { font-size: 30px; min-height: 64px; }
 .board .read-aloud { min-height: 64px; padding: 0 22px; font-size: 30px; }
-.board .passage { flex: 1; min-height: 0; overflow: hidden; gap: 20px; font-size: var(--passage-size, 46px); }
+.board .passage { flex: 1; min-height: 0; overflow: hidden; gap: 20px; font-size: var(--fit-size, 46px); }
 .board .passage .col { gap: 12px; }
 .board .passage.too-long { overflow-y: auto; }
 .board .sentence { min-height: 72px; padding: 10px 16px 10px 12px; gap: 14px; font-size: inherit; line-height: 1.22; }
