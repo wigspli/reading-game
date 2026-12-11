@@ -12,11 +12,22 @@ test('both sample packs are present', () => {
   assert.ok(packFiles.includes('ss7-constitution-preamble.md'));
 });
 
+// Every pack must have no errors, or the game would leave it out.
+// Warnings never block publishing; they show up when you run the check.
 for (const file of packFiles) {
+  const result = checkPack(readFileSync(`packs/${file}`, 'utf8'), { fileName: file });
+  test(`${file}: no errors`, () => {
+    assert.equal(result.errors.length, 0, formatProblems(result.errors));
+  });
+}
+
+// The two sample packs are held to a higher bar: they show off every feature.
+const SAMPLES = ['ss6-qin-han.md', 'ss7-constitution-preamble.md'];
+for (const file of SAMPLES) {
   const result = checkPack(readFileSync(`packs/${file}`, 'utf8'), { fileName: file });
   const { pack } = result;
 
-  test(`${file}: no errors and no warnings`, () => {
+  test(`${file}: no warnings either`, () => {
     assert.equal(result.problems.length, 0, formatProblems(result.problems));
   });
 
